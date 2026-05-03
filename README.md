@@ -2,6 +2,8 @@
 
 Terraform configuration for deploying the Client Tracker Django application on AWS with a public EC2 instance, Route 53 DNS, CloudWatch monitoring, logging, SNS email alerts, and an AWS Synthetics canary.
 
+![Single EC2 Deployment](attachments/step1.png)
+
 ## What This Deploys
 
 - A dedicated VPC
