@@ -1,0 +1,69 @@
+#!/bin/bash
+set -euxo pipefail
+
+exec > >(tee /var/log/client-tracker-bootstrap.log | logger -t client-tracker-bootstrap -s 2>/dev/console) 2>&1
+
+yum install -y git amazon-cloudwatch-agent
+
+cat >/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWAGENT'
+{
+  "agent": {
+    "metrics_collection_interval": 60,
+    "run_as_user": "root"
+  },
+  "metrics": {
+    "append_dimensions": {
+      "InstanceId": "$${aws:InstanceId}"
+    },
+    "aggregation_dimensions": [
+      [
+        "InstanceId"
+      ]
+    ],
+    "metrics_collected": {
+      "mem": {
+        "measurement": [
+          "mem_used_percent"
+        ]
+      },
+      "disk": {
+        "measurement": [
+          "used_percent"
+        ],
+        "resources": [
+          "/"
+        ]
+      }
+    }
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {
+            "file_path": "/var/log/client-tracker/access.log",
+            "log_group_name": "${app_log_group}",
+            "log_stream_name": "{instance_id}/access",
+            "timezone": "UTC"
+          },
+          {
+            "file_path": "/var/log/client-tracker/error.log",
+            "log_group_name": "${app_log_group}",
+            "log_stream_name": "{instance_id}/error",
+            "timezone": "UTC"
+          }
+        ]
+      }
+    }
+  }
+}
+CWAGENT
+
+/opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+  -a fetch-config \
+  -m ec2 \
+  -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
+
+runuser -l ec2-user -c 'git clone --branch "${app_repo_branch}" "${app_repo_url}" "$HOME/client_tracker"'
+runuser -l ec2-user -c 'cd "$HOME/client_tracker" && ./scripts/setup_systemd.sh'
