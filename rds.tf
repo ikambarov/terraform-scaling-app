@@ -1,9 +1,9 @@
 resource "aws_db_subnet_group" "mysql" {
-  name       = "${local.resource_prefix}-mysql"
+  name       = "${local.resource_prefix}-aurora-mysql"
   subnet_ids = module.vpc.private_subnets
 
   tags = merge(local.common_tags, {
-    Name = "${local.resource_prefix}-mysql"
+    Name = "${local.resource_prefix}-aurora-mysql"
   })
 }
 
@@ -58,9 +58,9 @@ resource "aws_iam_role_policy_attachment" "rds_enhanced_monitoring" {
 }
 
 resource "aws_cloudwatch_log_group" "rds" {
-  for_each = toset(var.rds_enabled_cloudwatch_logs_exports)
+  for_each = toset(var.aurora_enabled_cloudwatch_logs_exports)
 
-  name              = "/aws/rds/instance/${local.rds_identifier}/${each.key}"
+  name              = "/aws/rds/cluster/${local.rds_identifier}/${each.key}"
   retention_in_days = var.log_retention_days
 
   tags = local.common_tags
@@ -68,7 +68,7 @@ resource "aws_cloudwatch_log_group" "rds" {
 
 resource "aws_db_parameter_group" "mysql" {
   name   = "${local.rds_identifier}-params"
-  family = var.rds_parameter_group_family
+  family = var.aurora_parameter_group_family
 
   parameter {
     name  = "slow_query_log"
@@ -88,47 +88,93 @@ resource "aws_db_parameter_group" "mysql" {
   tags = local.common_tags
 }
 
-resource "aws_db_instance" "mysql" {
-  identifier = local.rds_identifier
+resource "aws_rds_cluster" "mysql" {
+  cluster_identifier = local.rds_identifier
 
-  engine         = "mysql"
-  engine_version = var.rds_engine_version
-  instance_class = var.rds_instance_class
+  engine            = "aurora-mysql"
+  engine_version    = var.aurora_engine_version
+  storage_encrypted = true
 
-  allocated_storage     = var.rds_allocated_storage
-  max_allocated_storage = var.rds_max_allocated_storage
-  storage_type          = "gp3"
-  storage_encrypted     = true
-
-  db_name                     = var.rds_database_name
-  username                    = var.rds_master_username
+  database_name               = var.aurora_database_name
+  master_username             = var.aurora_master_username
   manage_master_user_password = true
   port                        = 3306
 
   db_subnet_group_name   = aws_db_subnet_group.mysql.name
-  parameter_group_name   = aws_db_parameter_group.mysql.name
   vpc_security_group_ids = [aws_security_group.rds.id]
-  publicly_accessible    = false
-  multi_az               = var.rds_multi_az
 
-  backup_retention_period = var.rds_backup_retention_days
-  deletion_protection     = var.rds_deletion_protection
+  backup_retention_period = var.aurora_backup_retention_days
+  deletion_protection     = var.aurora_deletion_protection
   skip_final_snapshot     = true
 
-  enabled_cloudwatch_logs_exports = var.rds_enabled_cloudwatch_logs_exports
-  monitoring_interval             = 60
-  monitoring_role_arn             = aws_iam_role.rds_enhanced_monitoring.arn
-  performance_insights_enabled    = var.rds_performance_insights_enabled
+  enabled_cloudwatch_logs_exports = var.aurora_enabled_cloudwatch_logs_exports
+
+  copy_tags_to_snapshot = true
+
+  depends_on = [
+    aws_cloudwatch_log_group.rds
+  ]
+
+  tags = merge(local.common_tags, {
+    Name = local.rds_identifier
+  })
+}
+
+resource "aws_rds_cluster_instance" "mysql_writer" {
+  identifier         = "${local.rds_identifier}-writer"
+  cluster_identifier = aws_rds_cluster.mysql.id
+
+  engine         = aws_rds_cluster.mysql.engine
+  engine_version = aws_rds_cluster.mysql.engine_version
+  instance_class = var.aurora_instance_class
+
+  db_subnet_group_name    = aws_db_subnet_group.mysql.name
+  db_parameter_group_name = aws_db_parameter_group.mysql.name
+  publicly_accessible     = false
+  promotion_tier          = 0
+
+  monitoring_interval          = 60
+  monitoring_role_arn          = aws_iam_role.rds_enhanced_monitoring.arn
+  performance_insights_enabled = var.aurora_performance_insights_enabled
 
   auto_minor_version_upgrade = true
   copy_tags_to_snapshot      = true
 
   depends_on = [
-    aws_cloudwatch_log_group.rds,
     aws_iam_role_policy_attachment.rds_enhanced_monitoring
   ]
 
   tags = merge(local.common_tags, {
-    Name = local.rds_identifier
+    Name = "${local.rds_identifier}-writer"
+  })
+}
+
+resource "aws_rds_cluster_instance" "mysql_reader" {
+  identifier         = "${local.rds_identifier}-reader"
+  cluster_identifier = aws_rds_cluster.mysql.id
+
+  engine         = aws_rds_cluster.mysql.engine
+  engine_version = aws_rds_cluster.mysql.engine_version
+  instance_class = var.aurora_instance_class
+
+  db_subnet_group_name    = aws_db_subnet_group.mysql.name
+  db_parameter_group_name = aws_db_parameter_group.mysql.name
+  publicly_accessible     = false
+  promotion_tier          = 1
+
+  monitoring_interval          = 60
+  monitoring_role_arn          = aws_iam_role.rds_enhanced_monitoring.arn
+  performance_insights_enabled = var.aurora_performance_insights_enabled
+
+  auto_minor_version_upgrade = true
+  copy_tags_to_snapshot      = true
+
+  depends_on = [
+    aws_iam_role_policy_attachment.rds_enhanced_monitoring,
+    aws_rds_cluster_instance.mysql_writer
+  ]
+
+  tags = merge(local.common_tags, {
+    Name = "${local.rds_identifier}-reader"
   })
 }

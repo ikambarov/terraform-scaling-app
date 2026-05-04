@@ -19,13 +19,18 @@ output "alarm_topic_arn" {
 }
 
 output "rds_endpoint" {
-  description = "MySQL RDS endpoint."
-  value       = aws_db_instance.mysql.endpoint
+  description = "Aurora MySQL writer endpoint."
+  value       = aws_rds_cluster.mysql.endpoint
+}
+
+output "rds_reader_endpoint" {
+  description = "Aurora MySQL reader endpoint."
+  value       = aws_rds_cluster.mysql.reader_endpoint
 }
 
 output "rds_secret_arn" {
-  description = "Secrets Manager secret ARN containing MySQL connection details."
-  value       = aws_db_instance.mysql.master_user_secret[0].secret_arn
+  description = "Secrets Manager secret ARN containing Aurora MySQL connection details."
+  value       = aws_rds_cluster.mysql.master_user_secret[0].secret_arn
 }
 
 output "dashboard_name" {

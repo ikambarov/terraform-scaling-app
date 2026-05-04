@@ -1,21 +1,21 @@
 # Terraform Scaling App
 
-Terraform configuration for deploying the Client Tracker Django application on AWS with Application Load Balancer, Auto Scaling Group, MySQL RDS, Route 53 DNS, CloudWatch monitoring, logging, SNS email alerts, Secrets Manager, and an AWS Synthetics canary.
+Terraform configuration for deploying the Client Tracker Django application on AWS with Application Load Balancer, Auto Scaling Group, Aurora MySQL, Route 53 DNS, CloudWatch monitoring, logging, SNS email alerts, Secrets Manager, and an AWS Synthetics canary.
 
-![HA Deployment with RDS](attachments/step3.png)
+![HA Deployment with Aurora](attachments/step4.png)
 
 ## What This Deploys
 
 - A dedicated VPC
 - Application Load Balancer
 - Auto Scaling Group
-- MySQL RDS instance
+- Aurora MySQL cluster with one Writer and one Reader
 - RDS-managed Secrets Manager secret
 - Route 53
 - CloudWatch Agent installation through EC2 user data
 - CloudWatch log group for application logs
 - CloudWatch metric filters for Django errors
-- CloudWatch alarms for CPU, memory, disk, network, application errors, RDS health, and canary failures
+- CloudWatch alarms for CPU, memory, disk, network, application errors, Aurora health, and canary failures
 - SNS topic and email subscription for alarm notifications
 - CloudWatch dashboard for infrastructure, app, and canary health
 - S3 bucket for Synthetics canary artifacts
@@ -66,27 +66,24 @@ alarm_email    = "alerts@example.com"
 | `asg_health_check_grace_period` | `300` | Seconds Auto Scaling waits before checking instance health after launch. |
 | `asg_cpu_target_value` | `60` | Average ASG CPU utilization target for target-tracking scaling. |
 | `log_retention_days` | `30` | CloudWatch log retention in days. |
-| `rds_database_name` | `client_tracker` | Initial MySQL database name. |
-| `rds_master_username` | `clienttracker` | MySQL master username stored in Secrets Manager. |
-| `rds_engine_version` | `8.0` | MySQL engine version. |
-| `rds_instance_class` | `db.t4g.micro` | RDS instance class. |
-| `rds_multi_az` | `true` | Whether RDS deploys a standby in another Availability Zone. |
-| `rds_parameter_group_family` | `mysql8.0` | MySQL parameter group family. |
-| `rds_allocated_storage` | `20` | Initial RDS storage in GiB. |
-| `rds_max_allocated_storage` | `100` | Maximum autoscaled RDS storage in GiB. |
-| `rds_backup_retention_days` | `7` | RDS automated backup retention in days. |
-| `rds_deletion_protection` | `false` | Whether deletion protection is enabled for the RDS instance. |
-| `rds_enabled_cloudwatch_logs_exports` | `["error", "slowquery"]` | MySQL logs exported to CloudWatch Logs. |
-| `rds_performance_insights_enabled` | `false` | Whether Performance Insights is enabled. Not every instance class supports it. |
+| `aurora_database_name` | `client_tracker` | Initial Aurora MySQL database name. |
+| `aurora_master_username` | `clienttracker` | Aurora MySQL master username stored in Secrets Manager. |
+| `aurora_engine_version` | `null` | Optional Aurora MySQL engine version. When null, AWS chooses the regional default. |
+| `aurora_instance_class` | `db.t4g.medium` | Aurora instance class used for both the writer and reader. |
+| `aurora_parameter_group_family` | `aurora-mysql8.0` | Aurora MySQL DB parameter group family. |
+| `aurora_backup_retention_days` | `7` | Aurora automated backup retention in days. |
+| `aurora_deletion_protection` | `false` | Whether deletion protection is enabled for the Aurora cluster. |
+| `aurora_enabled_cloudwatch_logs_exports` | `["error", "slowquery"]` | Aurora MySQL logs exported to CloudWatch Logs. |
+| `aurora_performance_insights_enabled` | `false` | Whether Performance Insights is enabled. Not every instance class supports it. |
 | `cpu_alarm_threshold` | `80` | CPU alarm threshold percentage. |
 | `memory_alarm_threshold` | `80` | Memory alarm threshold percentage. |
 | `disk_alarm_threshold` | `80` | Disk alarm threshold percentage. |
 | `network_in_alarm_threshold` | `500000000` | NetworkIn alarm threshold in bytes per 5-minute period. |
 | `network_out_alarm_threshold` | `500000000` | NetworkOut alarm threshold in bytes per 5-minute period. |
 | `alb_response_time_alarm_threshold` | `2` | ALB target response time alarm threshold in seconds. |
-| `rds_cpu_alarm_threshold` | `80` | RDS CPU alarm threshold percentage. |
-| `rds_free_storage_alarm_threshold` | `2147483648` | RDS free storage alarm threshold in bytes. |
-| `rds_database_connections_alarm_threshold` | `80` | RDS connection count alarm threshold. |
+| `aurora_cpu_alarm_threshold` | `80` | Aurora writer and reader CPU alarm threshold percentage. |
+| `aurora_volume_bytes_used_alarm_threshold` | `107374182400` | Aurora cluster volume usage alarm threshold in bytes. Aurora storage auto-scales, so this is mainly a cost-growth signal. |
+| `aurora_database_connections_alarm_threshold` | `80` | Aurora writer and reader connection count alarm threshold. |
 
 ## Outputs
 
@@ -96,6 +93,7 @@ alarm_email    = "alerts@example.com"
 | `alb_dns_name` | Application Load Balancer DNS name. |
 | `app_url` | Application URL built from `domain_name`. |
 | `alarm_topic_arn` | SNS topic ARN used by alarms. |
-| `rds_endpoint` | MySQL RDS endpoint. |
-| `rds_secret_arn` | Secrets Manager secret ARN containing MySQL connection details. |
+| `rds_endpoint` | Aurora MySQL writer endpoint. |
+| `rds_reader_endpoint` | Aurora MySQL reader endpoint. |
+| `rds_secret_arn` | Secrets Manager secret ARN containing Aurora MySQL connection details. |
 | `dashboard_name` | CloudWatch dashboard name. |

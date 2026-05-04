@@ -178,92 +178,74 @@ variable "alb_response_time_alarm_threshold" {
   default     = 2
 }
 
-variable "rds_database_name" {
-  description = "Initial MySQL database name."
+variable "aurora_database_name" {
+  description = "Initial Aurora MySQL database name."
   type        = string
   default     = "client_tracker"
 }
 
-variable "rds_master_username" {
-  description = "MySQL master username stored in Secrets Manager."
+variable "aurora_master_username" {
+  description = "Aurora MySQL master username stored in Secrets Manager."
   type        = string
   default     = "clienttracker"
 }
 
-variable "rds_engine_version" {
-  description = "MySQL engine version."
+variable "aurora_engine_version" {
+  description = "Optional Aurora MySQL engine version. Set to null to use the AWS default for the region."
   type        = string
-  default     = "8.0"
+  default     = null
 }
 
-variable "rds_instance_class" {
-  description = "RDS instance class."
+variable "aurora_instance_class" {
+  description = "Aurora DB instance class used for both the writer and reader."
   type        = string
-  default     = "db.t4g.micro"
+  default     = "db.t4g.medium"
 }
 
-variable "rds_multi_az" {
-  description = "Whether the RDS instance is deployed with a standby in another Availability Zone."
-  type        = bool
-  default     = true
-}
-
-variable "rds_parameter_group_family" {
-  description = "RDS MySQL parameter group family."
+variable "aurora_parameter_group_family" {
+  description = "Aurora MySQL DB parameter group family."
   type        = string
-  default     = "mysql8.0"
+  default     = "aurora-mysql8.0"
 }
 
-variable "rds_allocated_storage" {
-  description = "Initial RDS allocated storage in GiB."
-  type        = number
-  default     = 20
-}
-
-variable "rds_max_allocated_storage" {
-  description = "Maximum RDS autoscaled storage in GiB."
-  type        = number
-  default     = 100
-}
-
-variable "rds_backup_retention_days" {
-  description = "RDS automated backup retention in days."
+variable "aurora_backup_retention_days" {
+  description = "Aurora automated backup retention in days."
   type        = number
   default     = 7
 }
 
-variable "rds_deletion_protection" {
-  description = "Whether deletion protection is enabled for the RDS instance."
+variable "aurora_deletion_protection" {
+  description = "Whether deletion protection is enabled for the Aurora cluster."
   type        = bool
   default     = false
 }
 
-variable "rds_enabled_cloudwatch_logs_exports" {
-  description = "RDS MySQL log types exported to CloudWatch Logs."
+variable "aurora_enabled_cloudwatch_logs_exports" {
+  description = "Aurora MySQL log types exported to CloudWatch Logs."
   type        = list(string)
   default     = ["error", "slowquery"]
 }
 
-variable "rds_performance_insights_enabled" {
-  description = "Whether Performance Insights is enabled for the RDS instance. Not every instance class supports it."
+variable "aurora_performance_insights_enabled" {
+  description = "Whether Performance Insights is enabled for the Aurora writer and reader. Not every instance class supports it."
   type        = bool
   default     = false
 }
 
-variable "rds_cpu_alarm_threshold" {
-  description = "RDS CPU utilization percentage threshold."
+variable "aurora_cpu_alarm_threshold" {
+  description = "Aurora DB instance CPU utilization percentage threshold."
   type        = number
   default     = 80
 }
 
-variable "rds_free_storage_alarm_threshold" {
-  description = "RDS free storage alarm threshold in bytes."
+variable "aurora_volume_bytes_used_alarm_threshold" {
+  description = "Aurora cluster volume bytes used alarm threshold. Aurora storage auto-scales, so this is mainly a cost-growth signal."
   type        = number
-  default     = 2147483648
+  default     = 107374182400
 }
 
-variable "rds_database_connections_alarm_threshold" {
-  description = "RDS database connections alarm threshold."
+variable "aurora_database_connections_alarm_threshold" {
+  description = "Aurora DB instance connection count alarm threshold."
   type        = number
   default     = 80
 }

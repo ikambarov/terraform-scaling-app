@@ -113,7 +113,7 @@ resource "aws_iam_role_policy" "ec2_db_secret" {
         Action = [
           "secretsmanager:GetSecretValue"
         ]
-        Resource = aws_db_instance.mysql.master_user_secret[0].secret_arn
+        Resource = aws_rds_cluster.mysql.master_user_secret[0].secret_arn
       }
     ]
   })
@@ -194,11 +194,12 @@ resource "aws_launch_template" "app" {
     app_repo_branch = var.app_repo_branch
     aws_region      = var.aws_region
     app_log_group   = aws_cloudwatch_log_group.app.name
-    db_secret_arn   = aws_db_instance.mysql.master_user_secret[0].secret_arn
-    db_host         = aws_db_instance.mysql.address
-    db_port         = aws_db_instance.mysql.port
-    db_name         = aws_db_instance.mysql.db_name
-    db_username     = aws_db_instance.mysql.username
+    db_secret_arn   = aws_rds_cluster.mysql.master_user_secret[0].secret_arn
+    db_host         = aws_rds_cluster.mysql.endpoint
+    db_reader_host  = aws_rds_cluster.mysql.reader_endpoint
+    db_port         = aws_rds_cluster.mysql.port
+    db_name         = aws_rds_cluster.mysql.database_name
+    db_username     = aws_rds_cluster.mysql.master_username
   }))
 
   block_device_mappings {
@@ -237,7 +238,7 @@ resource "aws_launch_template" "app" {
     aws_iam_role_policy_attachment.cloudwatch_agent,
     aws_iam_role_policy_attachment.ssm_managed_instance,
     aws_iam_role_policy.ec2_db_secret,
-    aws_db_instance.mysql
+    aws_rds_cluster_instance.mysql_reader
   ]
 
   lifecycle {
@@ -282,7 +283,7 @@ resource "aws_autoscaling_group" "app" {
   }
 
   depends_on = [
-    aws_db_instance.mysql,
+    aws_rds_cluster_instance.mysql_reader,
     aws_lb_listener.http
   ]
 }

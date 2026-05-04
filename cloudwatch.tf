@@ -283,78 +283,90 @@ resource "aws_cloudwatch_metric_alarm" "alb_response_time_high" {
   ]
 }
 
-resource "aws_cloudwatch_metric_alarm" "rds_cpu_high" {
-  alarm_name          = "${local.resource_prefix}-rds-cpu-high"
+resource "aws_cloudwatch_metric_alarm" "aurora_cpu_high" {
+  for_each = {
+    writer = aws_rds_cluster_instance.mysql_writer.id
+    reader = aws_rds_cluster_instance.mysql_reader.id
+  }
+
+  alarm_name          = "${local.resource_prefix}-aurora-${each.key}-cpu-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "CPUUtilization"
   namespace           = "AWS/RDS"
   period              = 300
   statistic           = "Average"
-  threshold           = var.rds_cpu_alarm_threshold
-  alarm_description   = "RDS CPU utilization is high."
+  threshold           = var.aurora_cpu_alarm_threshold
+  alarm_description   = "Aurora ${each.key} CPU utilization is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    DBInstanceIdentifier = aws_db_instance.mysql.id
+    DBInstanceIdentifier = each.value
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_db_instance.mysql
+    aws_rds_cluster_instance.mysql_writer,
+    aws_rds_cluster_instance.mysql_reader
   ]
 }
 
-resource "aws_cloudwatch_metric_alarm" "rds_free_storage_low" {
-  alarm_name          = "${local.resource_prefix}-rds-free-storage-low"
-  comparison_operator = "LessThanThreshold"
+resource "aws_cloudwatch_metric_alarm" "aurora_volume_bytes_used_high" {
+  alarm_name          = "${local.resource_prefix}-aurora-volume-used-high"
+  comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
-  metric_name         = "FreeStorageSpace"
+  metric_name         = "VolumeBytesUsed"
   namespace           = "AWS/RDS"
   period              = 300
-  statistic           = "Average"
-  threshold           = var.rds_free_storage_alarm_threshold
-  alarm_description   = "RDS free storage is low."
+  statistic           = "Maximum"
+  threshold           = var.aurora_volume_bytes_used_alarm_threshold
+  alarm_description   = "Aurora cluster storage usage is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    DBInstanceIdentifier = aws_db_instance.mysql.id
+    DBClusterIdentifier = aws_rds_cluster.mysql.cluster_identifier
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_db_instance.mysql
+    aws_rds_cluster_instance.mysql_reader
   ]
 }
 
-resource "aws_cloudwatch_metric_alarm" "rds_connections_high" {
-  alarm_name          = "${local.resource_prefix}-rds-connections-high"
+resource "aws_cloudwatch_metric_alarm" "aurora_connections_high" {
+  for_each = {
+    writer = aws_rds_cluster_instance.mysql_writer.id
+    reader = aws_rds_cluster_instance.mysql_reader.id
+  }
+
+  alarm_name          = "${local.resource_prefix}-aurora-${each.key}-connections-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "DatabaseConnections"
   namespace           = "AWS/RDS"
   period              = 300
   statistic           = "Average"
-  threshold           = var.rds_database_connections_alarm_threshold
-  alarm_description   = "RDS database connections are high."
+  threshold           = var.aurora_database_connections_alarm_threshold
+  alarm_description   = "Aurora ${each.key} database connections are high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    DBInstanceIdentifier = aws_db_instance.mysql.id
+    DBInstanceIdentifier = each.value
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_db_instance.mysql
+    aws_rds_cluster_instance.mysql_writer,
+    aws_rds_cluster_instance.mysql_reader
   ]
 }
 
@@ -487,11 +499,13 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title  = "RDS CPU and Connections"
+          title  = "Aurora CPU and Connections"
           region = var.aws_region
           metrics = [
-            ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_db_instance.mysql.id],
-            [".", "DatabaseConnections", ".", "."]
+            ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer CPU" }],
+            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader CPU" }],
+            [".", "DatabaseConnections", ".", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer connections" }],
+            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader connections" }]
           ]
           stat   = "Average"
           period = 300
@@ -504,12 +518,14 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title  = "RDS Storage and Latency"
+          title  = "Aurora Storage and Latency"
           region = var.aws_region
           metrics = [
-            ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", aws_db_instance.mysql.id],
-            [".", "ReadLatency", ".", "."],
-            [".", "WriteLatency", ".", "."]
+            ["AWS/RDS", "VolumeBytesUsed", "DBClusterIdentifier", aws_rds_cluster.mysql.cluster_identifier],
+            ["AWS/RDS", "ReadLatency", "DBInstanceIdentifier", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer read latency" }],
+            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader read latency" }],
+            [".", "WriteLatency", ".", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer write latency" }],
+            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader write latency" }]
           ]
           stat   = "Average"
           period = 300
@@ -522,7 +538,7 @@ resource "aws_cloudwatch_dashboard" "main" {
     aws_cloudwatch_log_metric_filter.django_errors,
     aws_cloudwatch_log_metric_filter.http_500_errors,
     aws_autoscaling_group.app,
-    aws_db_instance.mysql,
+    aws_rds_cluster_instance.mysql_reader,
     aws_synthetics_canary.app
   ]
 }
