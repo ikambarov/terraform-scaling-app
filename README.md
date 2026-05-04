@@ -2,7 +2,7 @@
 
 Terraform configuration for deploying the Client Tracker Django application on AWS with Application Load Balancer, Auto Scaling Group, MySQL RDS, Route 53 DNS, CloudWatch monitoring, logging, SNS email alerts, Secrets Manager, and an AWS Synthetics canary.
 
-![HA Deployment with RDS](attachments/step2.png)
+![HA Deployment with RDS](attachments/step3.png)
 
 ## What This Deploys
 
