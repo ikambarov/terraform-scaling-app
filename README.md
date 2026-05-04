@@ -1,16 +1,17 @@
 # Terraform Scaling App
 
-Terraform configuration for deploying the Client Tracker Django application on AWS with a public EC2 instance, MySQL RDS, Route 53 DNS, CloudWatch monitoring, logging, SNS email alerts, Secrets Manager, and an AWS Synthetics canary.
+Terraform configuration for deploying the Client Tracker Django application on AWS with Application Load Balancer, Auto Scaling Group, MySQL RDS, Route 53 DNS, CloudWatch monitoring, logging, SNS email alerts, Secrets Manager, and an AWS Synthetics canary.
 
-![Single EC2 Deployment with RDS](attachments/step2.png)
+![HA Deployment with RDS](attachments/step2.png)
 
 ## What This Deploys
 
 - A dedicated VPC
-- EC2 instance running Amazon Linux
+- Application Load Balancer
+- Auto Scaling Group
 - MySQL RDS instance
 - RDS-managed Secrets Manager secret
-- Route 53 `A` record pointing the domain to the Elastic IP
+- Route 53
 - CloudWatch Agent installation through EC2 user data
 - CloudWatch log group for application logs
 - CloudWatch metric filters for Django errors
@@ -50,13 +51,20 @@ alarm_email    = "alerts@example.com"
 | `name` | `client-tracker` | Application/resource name prefix. |
 | `environment` | `prod` | Environment name used in names and tags. |
 | `vpc_cidr` | `10.20.0.0/16` | VPC CIDR block. |
-| `public_subnet_cidrs` | `["10.20.1.0/24", "10.20.2.0/24"]` | CIDR blocks for the two public subnets. |
-| `private_subnet_cidrs` | `["10.20.11.0/24", "10.20.12.0/24"]` | CIDR blocks for the two private subnets. |
+| `public_subnet_cidrs` | `["10.20.1.0/24", "10.20.2.0/24", "10.20.3.0/24"]` | CIDR blocks for public subnets. The deployment uses up to three depending on regional AZ availability. |
+| `private_subnet_cidrs` | `["10.20.11.0/24", "10.20.12.0/24", "10.20.13.0/24"]` | CIDR blocks for private subnets. The deployment uses up to three depending on regional AZ availability. |
 | `instance_type` | `t3.micro` | EC2 instance type. |
-| `ami_id` | empty | Optional custom AMI. If empty, latest Amazon Linux 2023 x86_64 AMI is used. |
+| `ami_id` | empty | Optional custom AMI for the launch template. If empty, latest Amazon Linux 2023 x86_64 AMI is used. |
 | `app_repo_url` | `https://github.com/ikambarov/client_tracker.git` | Git repo cloned onto the EC2 instance. |
 | `app_repo_branch` | `master` | Git branch to deploy. |
 | `root_volume_size` | `20` | Root EBS volume size in GiB. |
+| `alb_deletion_protection` | `false` | Whether deletion protection is enabled for the ALB. |
+| `alb_health_check_path` | `/` | HTTP path used by the ALB target group health check. |
+| `asg_min_size` | `2` | Minimum number of EC2 instances in the Auto Scaling Group. |
+| `asg_max_size` | `4` | Maximum number of EC2 instances in the Auto Scaling Group. |
+| `asg_desired_capacity` | `2` | Desired number of EC2 instances in the Auto Scaling Group. |
+| `asg_health_check_grace_period` | `300` | Seconds Auto Scaling waits before checking instance health after launch. |
+| `asg_cpu_target_value` | `60` | Average ASG CPU utilization target for target-tracking scaling. |
 | `log_retention_days` | `30` | CloudWatch log retention in days. |
 | `rds_database_name` | `client_tracker` | Initial MySQL database name. |
 | `rds_master_username` | `clienttracker` | MySQL master username stored in Secrets Manager. |
@@ -75,6 +83,7 @@ alarm_email    = "alerts@example.com"
 | `disk_alarm_threshold` | `80` | Disk alarm threshold percentage. |
 | `network_in_alarm_threshold` | `500000000` | NetworkIn alarm threshold in bytes per 5-minute period. |
 | `network_out_alarm_threshold` | `500000000` | NetworkOut alarm threshold in bytes per 5-minute period. |
+| `alb_response_time_alarm_threshold` | `2` | ALB target response time alarm threshold in seconds. |
 | `rds_cpu_alarm_threshold` | `80` | RDS CPU alarm threshold percentage. |
 | `rds_free_storage_alarm_threshold` | `2147483648` | RDS free storage alarm threshold in bytes. |
 | `rds_database_connections_alarm_threshold` | `80` | RDS connection count alarm threshold. |
@@ -83,26 +92,10 @@ alarm_email    = "alerts@example.com"
 
 | Output | Description |
 | --- | --- |
-| `instance_id` | EC2 instance ID. |
-| `instance_public_ip` | Elastic IP attached to the EC2 instance. |
+| `asg_name` | Auto Scaling Group name for the app instances. |
+| `alb_dns_name` | Application Load Balancer DNS name. |
 | `app_url` | Application URL built from `domain_name`. |
 | `alarm_topic_arn` | SNS topic ARN used by alarms. |
 | `rds_endpoint` | MySQL RDS endpoint. |
 | `rds_secret_arn` | Secrets Manager secret ARN containing MySQL connection details. |
 | `dashboard_name` | CloudWatch dashboard name. |
-
-## Database Credentials
-
-RDS manages the MySQL master password in AWS Secrets Manager. The EC2 instance role can read only that database secret, and Terraform does not define the plaintext database password in code.
-
-During bootstrap, `user_data.sh.tftpl` fetches the secret and passes the database values to the app repo's `scripts/setup_systemd.sh` using options such as `--database-type mysql`, `--db-host`, `--db-port`, `--db-name`, `--db-user`, and `--db-password`. That app setup script creates `/etc/client-tracker.env`.
-
-The generated env file includes:
-
-- `DATABASE_URL`
-- `DB_ENGINE`
-- `DB_HOST`
-- `DB_PORT`
-- `DB_NAME`
-- `DB_USER`
-- `DB_PASSWORD`

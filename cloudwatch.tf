@@ -17,7 +17,7 @@ resource "aws_cloudwatch_log_metric_filter" "django_errors" {
   }
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -33,7 +33,7 @@ resource "aws_cloudwatch_log_metric_filter" "http_500_errors" {
   }
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -46,19 +46,19 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
   period              = 300
   statistic           = "Average"
   threshold           = var.cpu_alarm_threshold
-  alarm_description   = "EC2 CPU utilization is high."
+  alarm_description   = "Average ASG EC2 CPU utilization is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    InstanceId = aws_instance.app.id
+    AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -71,19 +71,19 @@ resource "aws_cloudwatch_metric_alarm" "memory_high" {
   period              = 300
   statistic           = "Average"
   threshold           = var.memory_alarm_threshold
-  alarm_description   = "EC2 memory utilization is high."
+  alarm_description   = "Average ASG EC2 memory utilization is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "missing"
 
   dimensions = {
-    InstanceId = aws_instance.app.id
+    AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -96,19 +96,19 @@ resource "aws_cloudwatch_metric_alarm" "disk_high" {
   period              = 300
   statistic           = "Average"
   threshold           = var.disk_alarm_threshold
-  alarm_description   = "EC2 root disk utilization is high."
+  alarm_description   = "Average ASG EC2 root disk utilization is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "missing"
 
   dimensions = {
-    InstanceId = aws_instance.app.id
+    AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -130,7 +130,7 @@ resource "aws_cloudwatch_metric_alarm" "django_errors" {
 
   depends_on = [
     aws_cloudwatch_log_metric_filter.django_errors,
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -152,7 +152,7 @@ resource "aws_cloudwatch_metric_alarm" "http_500_errors" {
 
   depends_on = [
     aws_cloudwatch_log_metric_filter.http_500_errors,
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -165,19 +165,19 @@ resource "aws_cloudwatch_metric_alarm" "network_in_high" {
   period              = 300
   statistic           = "Sum"
   threshold           = var.network_in_alarm_threshold
-  alarm_description   = "EC2 NetworkIn is high."
+  alarm_description   = "Average ASG EC2 NetworkIn is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    InstanceId = aws_instance.app.id
+    AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -190,19 +190,19 @@ resource "aws_cloudwatch_metric_alarm" "network_out_high" {
   period              = 300
   statistic           = "Sum"
   threshold           = var.network_out_alarm_threshold
-  alarm_description   = "EC2 NetworkOut is high."
+  alarm_description   = "Average ASG EC2 NetworkOut is high."
   alarm_actions       = [aws_sns_topic.alarms.arn]
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
   dimensions = {
-    InstanceId = aws_instance.app.id
+    AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
   tags = local.common_tags
 
   depends_on = [
-    aws_instance.app
+    aws_autoscaling_group.app
   ]
 }
 
@@ -228,6 +228,58 @@ resource "aws_cloudwatch_metric_alarm" "canary_failed" {
 
   depends_on = [
     aws_synthetics_canary.app
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_hosts" {
+  alarm_name          = "${local.resource_prefix}-alb-unhealthy-hosts"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "UnHealthyHostCount"
+  namespace           = "AWS/ApplicationELB"
+  period              = 60
+  statistic           = "Average"
+  threshold           = 0
+  alarm_description   = "ALB has unhealthy app targets."
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  treat_missing_data  = "breaching"
+
+  dimensions = {
+    LoadBalancer = aws_lb.app.arn_suffix
+    TargetGroup  = aws_lb_target_group.app.arn_suffix
+  }
+
+  tags = local.common_tags
+
+  depends_on = [
+    aws_autoscaling_group.app
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "alb_response_time_high" {
+  alarm_name          = "${local.resource_prefix}-alb-response-time-high"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "TargetResponseTime"
+  namespace           = "AWS/ApplicationELB"
+  period              = 60
+  statistic           = "Average"
+  threshold           = var.alb_response_time_alarm_threshold
+  alarm_description   = "ALB target response time is high."
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    LoadBalancer = aws_lb.app.arn_suffix
+    TargetGroup  = aws_lb_target_group.app.arn_suffix
+  }
+
+  tags = local.common_tags
+
+  depends_on = [
+    aws_autoscaling_group.app
   ]
 }
 
@@ -318,10 +370,10 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title  = "EC2 CPU and Network"
+          title  = "ASG CPU and Network"
           region = var.aws_region
           metrics = [
-            ["AWS/EC2", "CPUUtilization", "InstanceId", aws_instance.app.id],
+            ["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", aws_autoscaling_group.app.name],
             [".", "NetworkIn", ".", "."],
             [".", "NetworkOut", ".", "."]
           ]
@@ -336,11 +388,11 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title  = "Memory and Disk"
+          title  = "ASG Memory and Disk"
           region = var.aws_region
           metrics = [
-            ["CWAgent", "mem_used_percent", "InstanceId", aws_instance.app.id],
-            ["CWAgent", "disk_used_percent", "InstanceId", aws_instance.app.id]
+            ["CWAgent", "mem_used_percent", "AutoScalingGroupName", aws_autoscaling_group.app.name],
+            ["CWAgent", "disk_used_percent", "AutoScalingGroupName", aws_autoscaling_group.app.name]
           ]
           stat   = "Average"
           period = 300
@@ -399,6 +451,42 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
+          title  = "ALB Target Health"
+          region = var.aws_region
+          metrics = [
+            ["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", aws_lb_target_group.app.arn_suffix, "LoadBalancer", aws_lb.app.arn_suffix],
+            [".", "UnHealthyHostCount", ".", ".", ".", "."],
+            [".", "TargetResponseTime", ".", ".", ".", "."]
+          ]
+          stat   = "Average"
+          period = 60
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 18
+        width  = 12
+        height = 6
+        properties = {
+          title  = "ALB Requests and 5XX"
+          region = var.aws_region
+          metrics = [
+            ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", aws_lb.app.arn_suffix],
+            [".", "HTTPCode_Target_5XX_Count", "TargetGroup", aws_lb_target_group.app.arn_suffix, "LoadBalancer", aws_lb.app.arn_suffix],
+            ["AWS/ApplicationELB", "HTTPCode_ELB_5XX_Count", "LoadBalancer", aws_lb.app.arn_suffix]
+          ]
+          stat   = "Sum"
+          period = 60
+        }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 24
+        width  = 12
+        height = 6
+        properties = {
           title  = "RDS CPU and Connections"
           region = var.aws_region
           metrics = [
@@ -412,7 +500,7 @@ resource "aws_cloudwatch_dashboard" "main" {
       {
         type   = "metric"
         x      = 12
-        y      = 18
+        y      = 24
         width  = 12
         height = 6
         properties = {
@@ -433,8 +521,8 @@ resource "aws_cloudwatch_dashboard" "main" {
   depends_on = [
     aws_cloudwatch_log_metric_filter.django_errors,
     aws_cloudwatch_log_metric_filter.http_500_errors,
+    aws_autoscaling_group.app,
     aws_db_instance.mysql,
-    aws_instance.app,
     aws_synthetics_canary.app
   ]
 }

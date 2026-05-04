@@ -113,6 +113,7 @@ resource "aws_synthetics_canary" "app" {
   failure_retention_period = 31
 
   depends_on = [
+    aws_autoscaling_group.app,
     aws_iam_role_policy.synthetics,
     aws_route53_record.app,
     aws_s3_bucket_public_access_block.canary_artifacts,

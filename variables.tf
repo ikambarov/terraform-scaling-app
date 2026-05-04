@@ -23,24 +23,24 @@ variable "vpc_cidr" {
 }
 
 variable "public_subnet_cidrs" {
-  description = "CIDR blocks for the two public subnets."
+  description = "CIDR blocks for public subnets. Provide at least two; the deployment uses up to three depending on regional AZ availability."
   type        = list(string)
-  default     = ["10.20.1.0/24", "10.20.2.0/24"]
+  default     = ["10.20.1.0/24", "10.20.2.0/24", "10.20.3.0/24"]
 
   validation {
-    condition     = length(var.public_subnet_cidrs) == 2
-    error_message = "Exactly two public subnet CIDR blocks must be provided."
+    condition     = length(var.public_subnet_cidrs) >= 2
+    error_message = "At least two public subnet CIDR blocks must be provided."
   }
 }
 
 variable "private_subnet_cidrs" {
-  description = "CIDR blocks for the two private subnets."
+  description = "CIDR blocks for private subnets. Provide at least two; the deployment uses up to three depending on regional AZ availability."
   type        = list(string)
-  default     = ["10.20.11.0/24", "10.20.12.0/24"]
+  default     = ["10.20.11.0/24", "10.20.12.0/24", "10.20.13.0/24"]
 
   validation {
-    condition     = length(var.private_subnet_cidrs) == 2
-    error_message = "Exactly two private subnet CIDR blocks must be provided."
+    condition     = length(var.private_subnet_cidrs) >= 2
+    error_message = "At least two private subnet CIDR blocks must be provided."
   }
 }
 
@@ -67,7 +67,7 @@ variable "hosted_zone_id" {
 }
 
 variable "domain_name" {
-  description = "Fully qualified DNS name to point at the EC2 Elastic IP."
+  description = "Fully qualified DNS name to point at the application load balancer."
   type        = string
 }
 
@@ -92,6 +92,48 @@ variable "root_volume_size" {
   description = "Root EBS volume size in GiB."
   type        = number
   default     = 20
+}
+
+variable "alb_deletion_protection" {
+  description = "Whether deletion protection is enabled for the application load balancer."
+  type        = bool
+  default     = false
+}
+
+variable "alb_health_check_path" {
+  description = "HTTP path used by the ALB target group health check."
+  type        = string
+  default     = "/"
+}
+
+variable "asg_min_size" {
+  description = "Minimum number of EC2 instances in the Auto Scaling Group."
+  type        = number
+  default     = 2
+}
+
+variable "asg_max_size" {
+  description = "Maximum number of EC2 instances in the Auto Scaling Group."
+  type        = number
+  default     = 4
+}
+
+variable "asg_desired_capacity" {
+  description = "Desired number of EC2 instances in the Auto Scaling Group."
+  type        = number
+  default     = 2
+}
+
+variable "asg_health_check_grace_period" {
+  description = "Seconds Auto Scaling waits before checking instance health after launch."
+  type        = number
+  default     = 300
+}
+
+variable "asg_cpu_target_value" {
+  description = "Average ASG CPU utilization target for target-tracking scaling."
+  type        = number
+  default     = 60
 }
 
 variable "log_retention_days" {
@@ -128,6 +170,12 @@ variable "network_out_alarm_threshold" {
   description = "NetworkOut threshold in bytes for one 5-minute period."
   type        = number
   default     = 500000000
+}
+
+variable "alb_response_time_alarm_threshold" {
+  description = "ALB target response time alarm threshold in seconds."
+  type        = number
+  default     = 2
 }
 
 variable "rds_database_name" {

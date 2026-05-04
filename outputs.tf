@@ -1,11 +1,11 @@
-output "instance_id" {
-  description = "EC2 instance ID."
-  value       = aws_instance.app.id
+output "asg_name" {
+  description = "Auto Scaling Group name for the app instances."
+  value       = aws_autoscaling_group.app.name
 }
 
-output "instance_public_ip" {
-  description = "Elastic IP attached to the EC2 instance."
-  value       = aws_eip.app.public_ip
+output "alb_dns_name" {
+  description = "Application Load Balancer DNS name."
+  value       = aws_lb.app.dns_name
 }
 
 output "app_url" {

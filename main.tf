@@ -5,9 +5,9 @@ module "vpc" {
   name = local.resource_prefix
   cidr = var.vpc_cidr
 
-  azs             = slice(data.aws_availability_zones.available.names, 0, 2)
-  public_subnets  = var.public_subnet_cidrs
-  private_subnets = var.private_subnet_cidrs
+  azs             = slice(data.aws_availability_zones.available.names, 0, local.az_count)
+  public_subnets  = slice(var.public_subnet_cidrs, 0, local.az_count)
+  private_subnets = slice(var.private_subnet_cidrs, 0, local.az_count)
 
   enable_dns_hostnames = true
   enable_dns_support   = true
@@ -20,9 +20,9 @@ module "vpc" {
   tags = local.common_tags
 }
 
-resource "aws_security_group" "app" {
-  name        = "${local.resource_prefix}-app"
-  description = "Client Tracker EC2 traffic"
+resource "aws_security_group" "alb" {
+  name        = "${local.resource_prefix}-alb"
+  description = "Client Tracker ALB traffic"
   vpc_id      = module.vpc.vpc_id
 
   ingress {
@@ -33,20 +33,30 @@ resource "aws_security_group" "app" {
     cidr_blocks = ["0.0.0.0/0"]
   }
 
-  ingress {
-    description = "HTTPS"
-    from_port   = 443
-    to_port     = 443
-    protocol    = "tcp"
+  egress {
+    description = "All outbound"
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
     cidr_blocks = ["0.0.0.0/0"]
   }
 
+  tags = merge(local.common_tags, {
+    Name = "${local.resource_prefix}-alb"
+  })
+}
+
+resource "aws_security_group" "app" {
+  name        = "${local.resource_prefix}-app"
+  description = "Client Tracker EC2 traffic from the ALB"
+  vpc_id      = module.vpc.vpc_id
+
   ingress {
-    description = "SSH"
-    from_port   = 22
-    to_port     = 22
-    protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    description     = "HTTP from ALB"
+    from_port       = 80
+    to_port         = 80
+    protocol        = "tcp"
+    security_groups = [aws_security_group.alb.id]
   }
 
   egress {
@@ -86,6 +96,11 @@ resource "aws_iam_role_policy_attachment" "cloudwatch_agent" {
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
 
+resource "aws_iam_role_policy_attachment" "ssm_managed_instance" {
+  role       = aws_iam_role.ec2.name
+  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
+}
+
 resource "aws_iam_role_policy" "ec2_db_secret" {
   name = "${local.resource_prefix}-db-secret"
   role = aws_iam_role.ec2.id
@@ -111,17 +126,70 @@ resource "aws_iam_instance_profile" "ec2" {
   tags = local.common_tags
 }
 
-resource "aws_instance" "app" {
-  ami                         = var.ami_id != "" ? var.ami_id : data.aws_ami.amazon_linux_2023[0].id
-  instance_type               = var.instance_type
-  subnet_id                   = module.vpc.public_subnets[0]
-  vpc_security_group_ids      = [aws_security_group.app.id]
-  key_name                    = var.key_pair_name
-  iam_instance_profile        = aws_iam_instance_profile.ec2.name
-  associate_public_ip_address = true
-  user_data_replace_on_change = true
+resource "aws_lb" "app" {
+  name                       = "${local.resource_prefix}-alb"
+  internal                   = false
+  load_balancer_type         = "application"
+  security_groups            = [aws_security_group.alb.id]
+  subnets                    = module.vpc.public_subnets
+  drop_invalid_header_fields = true
+  enable_deletion_protection = var.alb_deletion_protection
 
-  user_data = templatefile("${path.module}/user_data.sh.tftpl", {
+  tags = merge(local.common_tags, {
+    Name = "${local.resource_prefix}-alb"
+  })
+}
+
+resource "aws_lb_target_group" "app" {
+  name        = "${local.resource_prefix}-app"
+  port        = 80
+  protocol    = "HTTP"
+  target_type = "instance"
+  vpc_id      = module.vpc.vpc_id
+
+  health_check {
+    enabled             = true
+    healthy_threshold   = 2
+    interval            = 30
+    matcher             = "200-399"
+    path                = var.alb_health_check_path
+    protocol            = "HTTP"
+    timeout             = 5
+    unhealthy_threshold = 3
+  }
+
+  tags = merge(local.common_tags, {
+    Name = "${local.resource_prefix}-app"
+  })
+}
+
+resource "aws_lb_listener" "http" {
+  load_balancer_arn = aws_lb.app.arn
+  port              = 80
+  protocol          = "HTTP"
+
+  default_action {
+    type             = "forward"
+    target_group_arn = aws_lb_target_group.app.arn
+  }
+}
+
+resource "aws_launch_template" "app" {
+  name_prefix   = "${local.resource_prefix}-app-"
+  image_id      = var.ami_id != "" ? var.ami_id : data.aws_ami.amazon_linux_2023[0].id
+  instance_type = var.instance_type
+  key_name      = var.key_pair_name
+
+  iam_instance_profile {
+    name = aws_iam_instance_profile.ec2.name
+  }
+
+  network_interfaces {
+    associate_public_ip_address = false
+    security_groups             = [aws_security_group.app.id]
+  }
+
+  user_data = base64encode(templatefile("${path.module}/user_data.sh.tftpl", {
     app_repo_url    = var.app_repo_url
     app_repo_branch = var.app_repo_branch
     aws_region      = var.aws_region
@@ -131,13 +199,17 @@ resource "aws_instance" "app" {
     db_port         = aws_db_instance.mysql.port
     db_name         = aws_db_instance.mysql.db_name
     db_username     = aws_db_instance.mysql.username
-  })
+  }))
 
-  root_block_device {
-    volume_size           = var.root_volume_size
-    volume_type           = "gp3"
-    encrypted             = true
-    delete_on_termination = true
+  block_device_mappings {
+    device_name = "/dev/xvda"
+
+    ebs {
+      volume_size           = var.root_volume_size
+      volume_type           = "gp3"
+      encrypted             = true
+      delete_on_termination = true
+    }
   }
 
   metadata_options {
@@ -145,34 +217,98 @@ resource "aws_instance" "app" {
     http_tokens   = "required"
   }
 
-  tags = merge(local.common_tags, {
-    Name = "${local.resource_prefix}-app"
-  })
+  tag_specifications {
+    resource_type = "instance"
+
+    tags = merge(local.common_tags, {
+      Name = "${local.resource_prefix}-app"
+    })
+  }
+
+  tag_specifications {
+    resource_type = "volume"
+
+    tags = merge(local.common_tags, {
+      Name = "${local.resource_prefix}-app"
+    })
+  }
 
   depends_on = [
     aws_iam_role_policy_attachment.cloudwatch_agent,
+    aws_iam_role_policy_attachment.ssm_managed_instance,
     aws_iam_role_policy.ec2_db_secret,
     aws_db_instance.mysql
   ]
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
-resource "aws_eip" "app" {
-  domain = "vpc"
+resource "aws_autoscaling_group" "app" {
+  name                      = "${local.resource_prefix}-app"
+  min_size                  = var.asg_min_size
+  max_size                  = var.asg_max_size
+  desired_capacity          = var.asg_desired_capacity
+  health_check_grace_period = var.asg_health_check_grace_period
+  health_check_type         = "ELB"
+  target_group_arns         = [aws_lb_target_group.app.arn]
+  vpc_zone_identifier       = module.vpc.private_subnets
 
-  tags = merge(local.common_tags, {
-    Name = "${local.resource_prefix}-app"
-  })
+  launch_template {
+    id      = aws_launch_template.app.id
+    version = "$Latest"
+  }
+
+  instance_refresh {
+    strategy = "Rolling"
+
+    preferences {
+      instance_warmup        = var.asg_health_check_grace_period
+      min_healthy_percentage = 50
+    }
+  }
+
+  dynamic "tag" {
+    for_each = merge(local.common_tags, {
+      Name = "${local.resource_prefix}-app"
+    })
+
+    content {
+      key                 = tag.key
+      value               = tag.value
+      propagate_at_launch = true
+    }
+  }
+
+  depends_on = [
+    aws_db_instance.mysql,
+    aws_lb_listener.http
+  ]
 }
 
-resource "aws_eip_association" "app" {
-  allocation_id = aws_eip.app.id
-  instance_id   = aws_instance.app.id
+resource "aws_autoscaling_policy" "app_cpu_target" {
+  name                   = "${local.resource_prefix}-cpu-target"
+  autoscaling_group_name = aws_autoscaling_group.app.name
+  policy_type            = "TargetTrackingScaling"
+
+  target_tracking_configuration {
+    predefined_metric_specification {
+      predefined_metric_type = "ASGAverageCPUUtilization"
+    }
+
+    target_value = var.asg_cpu_target_value
+  }
 }
 
 resource "aws_route53_record" "app" {
   zone_id = var.hosted_zone_id
   name    = var.domain_name
   type    = "A"
-  ttl     = 60
-  records = [aws_eip.app.public_ip]
+
+  alias {
+    name                   = aws_lb.app.dns_name
+    zone_id                = aws_lb.app.zone_id
+    evaluate_target_health = true
+  }
 }

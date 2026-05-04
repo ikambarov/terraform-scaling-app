@@ -9,4 +9,5 @@ locals {
   rds_identifier  = replace("${local.resource_prefix}-mysql", "_", "-")
   canary_name     = substr(replace(local.resource_prefix, "_", "-"), 0, 21)
   health_url      = "http://${var.domain_name}/"
+  az_count        = min(3, length(data.aws_availability_zones.available.names))
 }

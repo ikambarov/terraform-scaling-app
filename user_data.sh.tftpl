@@ -13,9 +13,13 @@ cat >/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWAGEN
   },
   "metrics": {
     "append_dimensions": {
+      "AutoScalingGroupName": "$${aws:AutoScalingGroupName}",
       "InstanceId": "$${aws:InstanceId}"
     },
     "aggregation_dimensions": [
+      [
+        "AutoScalingGroupName"
+      ],
       [
         "InstanceId"
       ]
