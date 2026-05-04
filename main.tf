@@ -5,15 +5,16 @@ module "vpc" {
   name = local.resource_prefix
   cidr = var.vpc_cidr
 
-  azs            = slice(data.aws_availability_zones.available.names, 0, 2)
-  public_subnets = var.public_subnet_cidrs
+  azs             = slice(data.aws_availability_zones.available.names, 0, 2)
+  public_subnets  = var.public_subnet_cidrs
+  private_subnets = var.private_subnet_cidrs
 
   enable_dns_hostnames = true
   enable_dns_support   = true
 
-  create_igw         = true
-  enable_nat_gateway = false
-
+  create_igw              = true
+  enable_nat_gateway      = true
+  one_nat_gateway_per_az  = true
   map_public_ip_on_launch = true
 
   tags = local.common_tags
@@ -85,6 +86,24 @@ resource "aws_iam_role_policy_attachment" "cloudwatch_agent" {
   policy_arn = "arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy"
 }
 
+resource "aws_iam_role_policy" "ec2_db_secret" {
+  name = "${local.resource_prefix}-db-secret"
+  role = aws_iam_role.ec2.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect = "Allow"
+        Action = [
+          "secretsmanager:GetSecretValue"
+        ]
+        Resource = aws_db_instance.mysql.master_user_secret[0].secret_arn
+      }
+    ]
+  })
+}
+
 resource "aws_iam_instance_profile" "ec2" {
   name = "${local.resource_prefix}-ec2"
   role = aws_iam_role.ec2.name
@@ -107,6 +126,11 @@ resource "aws_instance" "app" {
     app_repo_branch = var.app_repo_branch
     aws_region      = var.aws_region
     app_log_group   = aws_cloudwatch_log_group.app.name
+    db_secret_arn   = aws_db_instance.mysql.master_user_secret[0].secret_arn
+    db_host         = aws_db_instance.mysql.address
+    db_port         = aws_db_instance.mysql.port
+    db_name         = aws_db_instance.mysql.db_name
+    db_username     = aws_db_instance.mysql.username
   })
 
   root_block_device {
@@ -126,7 +150,9 @@ resource "aws_instance" "app" {
   })
 
   depends_on = [
-    aws_iam_role_policy_attachment.cloudwatch_agent
+    aws_iam_role_policy_attachment.cloudwatch_agent,
+    aws_iam_role_policy.ec2_db_secret,
+    aws_db_instance.mysql
   ]
 }
 

@@ -15,6 +15,10 @@ resource "aws_cloudwatch_log_metric_filter" "django_errors" {
     namespace = "ClientTracker/${var.environment}"
     value     = "1"
   }
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_log_metric_filter" "http_500_errors" {
@@ -27,6 +31,10 @@ resource "aws_cloudwatch_log_metric_filter" "http_500_errors" {
     namespace = "ClientTracker/${var.environment}"
     value     = "1"
   }
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "cpu_high" {
@@ -48,6 +56,10 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
   }
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "memory_high" {
@@ -69,6 +81,10 @@ resource "aws_cloudwatch_metric_alarm" "memory_high" {
   }
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "disk_high" {
@@ -90,6 +106,10 @@ resource "aws_cloudwatch_metric_alarm" "disk_high" {
   }
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "django_errors" {
@@ -107,6 +127,11 @@ resource "aws_cloudwatch_metric_alarm" "django_errors" {
   treat_missing_data  = "notBreaching"
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_cloudwatch_log_metric_filter.django_errors,
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "http_500_errors" {
@@ -124,6 +149,11 @@ resource "aws_cloudwatch_metric_alarm" "http_500_errors" {
   treat_missing_data  = "notBreaching"
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_cloudwatch_log_metric_filter.http_500_errors,
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "network_in_high" {
@@ -145,6 +175,10 @@ resource "aws_cloudwatch_metric_alarm" "network_in_high" {
   }
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "network_out_high" {
@@ -166,6 +200,10 @@ resource "aws_cloudwatch_metric_alarm" "network_out_high" {
   }
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_instance.app
+  ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "canary_failed" {
@@ -187,6 +225,85 @@ resource "aws_cloudwatch_metric_alarm" "canary_failed" {
   }
 
   tags = local.common_tags
+
+  depends_on = [
+    aws_synthetics_canary.app
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "rds_cpu_high" {
+  alarm_name          = "${local.resource_prefix}-rds-cpu-high"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "CPUUtilization"
+  namespace           = "AWS/RDS"
+  period              = 300
+  statistic           = "Average"
+  threshold           = var.rds_cpu_alarm_threshold
+  alarm_description   = "RDS CPU utilization is high."
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    DBInstanceIdentifier = aws_db_instance.mysql.id
+  }
+
+  tags = local.common_tags
+
+  depends_on = [
+    aws_db_instance.mysql
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "rds_free_storage_low" {
+  alarm_name          = "${local.resource_prefix}-rds-free-storage-low"
+  comparison_operator = "LessThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "FreeStorageSpace"
+  namespace           = "AWS/RDS"
+  period              = 300
+  statistic           = "Average"
+  threshold           = var.rds_free_storage_alarm_threshold
+  alarm_description   = "RDS free storage is low."
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    DBInstanceIdentifier = aws_db_instance.mysql.id
+  }
+
+  tags = local.common_tags
+
+  depends_on = [
+    aws_db_instance.mysql
+  ]
+}
+
+resource "aws_cloudwatch_metric_alarm" "rds_connections_high" {
+  alarm_name          = "${local.resource_prefix}-rds-connections-high"
+  comparison_operator = "GreaterThanThreshold"
+  evaluation_periods  = 2
+  metric_name         = "DatabaseConnections"
+  namespace           = "AWS/RDS"
+  period              = 300
+  statistic           = "Average"
+  threshold           = var.rds_database_connections_alarm_threshold
+  alarm_description   = "RDS database connections are high."
+  alarm_actions       = [aws_sns_topic.alarms.arn]
+  ok_actions          = [aws_sns_topic.alarms.arn]
+  treat_missing_data  = "notBreaching"
+
+  dimensions = {
+    DBInstanceIdentifier = aws_db_instance.mysql.id
+  }
+
+  tags = local.common_tags
+
+  depends_on = [
+    aws_db_instance.mysql
+  ]
 }
 
 resource "aws_cloudwatch_dashboard" "main" {
@@ -274,7 +391,50 @@ resource "aws_cloudwatch_dashboard" "main" {
           region = var.aws_region
           query  = "SOURCE '${aws_cloudwatch_log_group.app.name}' | fields @timestamp, @message | filter @message like /ERROR|CRITICAL|Traceback|Exception|500/ | sort @timestamp desc | limit 50"
         }
+      },
+      {
+        type   = "metric"
+        x      = 0
+        y      = 18
+        width  = 12
+        height = 6
+        properties = {
+          title  = "RDS CPU and Connections"
+          region = var.aws_region
+          metrics = [
+            ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_db_instance.mysql.id],
+            [".", "DatabaseConnections", ".", "."]
+          ]
+          stat   = "Average"
+          period = 300
+        }
+      },
+      {
+        type   = "metric"
+        x      = 12
+        y      = 18
+        width  = 12
+        height = 6
+        properties = {
+          title  = "RDS Storage and Latency"
+          region = var.aws_region
+          metrics = [
+            ["AWS/RDS", "FreeStorageSpace", "DBInstanceIdentifier", aws_db_instance.mysql.id],
+            [".", "ReadLatency", ".", "."],
+            [".", "WriteLatency", ".", "."]
+          ]
+          stat   = "Average"
+          period = 300
+        }
       }
     ]
   })
+
+  depends_on = [
+    aws_cloudwatch_log_metric_filter.django_errors,
+    aws_cloudwatch_log_metric_filter.http_500_errors,
+    aws_db_instance.mysql,
+    aws_instance.app,
+    aws_synthetics_canary.app
+  ]
 }
