@@ -69,7 +69,7 @@ CWAGENT
   -s \
   -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json
 
-DB_SECRET_JSON="$(aws secretsmanager get-secret-value --region "${aws_region}" --secret-id "${db_secret_arn}" --query SecretString --output text)"
+DB_SECRET_JSON="$(aws secretsmanager get-secret-value --region "${db_secret_region}" --secret-id "${db_secret_arn}" --query SecretString --output text)"
 DB_PASSWORD="$(echo "$DB_SECRET_JSON" | jq -r '.password')"
 DB_PASSWORD_ARG="$(printf '%q' "$DB_PASSWORD")"
 

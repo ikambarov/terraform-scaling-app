@@ -1,12 +1,12 @@
 resource "aws_cloudwatch_log_group" "app" {
-  name              = "/${var.name}/${var.environment}/app"
+  name              = "/${var.name}/${var.environment}/${var.region_role}/app"
   retention_in_days = var.log_retention_days
 
-  tags = local.common_tags
+  tags = var.tags
 }
 
 resource "aws_cloudwatch_log_metric_filter" "django_errors" {
-  name           = "${local.resource_prefix}-django-errors"
+  name           = "${var.resource_prefix}-django-errors"
   log_group_name = aws_cloudwatch_log_group.app.name
   pattern        = "?ERROR ?CRITICAL ?Traceback ?Exception"
 
@@ -22,7 +22,7 @@ resource "aws_cloudwatch_log_metric_filter" "django_errors" {
 }
 
 resource "aws_cloudwatch_log_metric_filter" "http_500_errors" {
-  name           = "${local.resource_prefix}-http-500-errors"
+  name           = "${var.resource_prefix}-http-500-errors"
   log_group_name = aws_cloudwatch_log_group.app.name
   pattern        = "?500 ?status=500 ?HTTPStatus=500"
 
@@ -38,7 +38,7 @@ resource "aws_cloudwatch_log_metric_filter" "http_500_errors" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "cpu_high" {
-  alarm_name          = "${local.resource_prefix}-cpu-high"
+  alarm_name          = "${var.resource_prefix}-cpu-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "CPUUtilization"
@@ -55,7 +55,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
     AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -63,7 +63,7 @@ resource "aws_cloudwatch_metric_alarm" "cpu_high" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "memory_high" {
-  alarm_name          = "${local.resource_prefix}-memory-high"
+  alarm_name          = "${var.resource_prefix}-memory-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "mem_used_percent"
@@ -80,7 +80,7 @@ resource "aws_cloudwatch_metric_alarm" "memory_high" {
     AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -88,7 +88,7 @@ resource "aws_cloudwatch_metric_alarm" "memory_high" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "disk_high" {
-  alarm_name          = "${local.resource_prefix}-disk-high"
+  alarm_name          = "${var.resource_prefix}-disk-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "disk_used_percent"
@@ -105,7 +105,7 @@ resource "aws_cloudwatch_metric_alarm" "disk_high" {
     AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -113,7 +113,7 @@ resource "aws_cloudwatch_metric_alarm" "disk_high" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "django_errors" {
-  alarm_name          = "${local.resource_prefix}-django-errors"
+  alarm_name          = "${var.resource_prefix}-django-errors"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
   metric_name         = "DjangoErrors"
@@ -126,7 +126,7 @@ resource "aws_cloudwatch_metric_alarm" "django_errors" {
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_cloudwatch_log_metric_filter.django_errors,
@@ -135,7 +135,7 @@ resource "aws_cloudwatch_metric_alarm" "django_errors" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "http_500_errors" {
-  alarm_name          = "${local.resource_prefix}-http-500-errors"
+  alarm_name          = "${var.resource_prefix}-http-500-errors"
   comparison_operator = "GreaterThanOrEqualToThreshold"
   evaluation_periods  = 1
   metric_name         = "Http500Errors"
@@ -148,7 +148,7 @@ resource "aws_cloudwatch_metric_alarm" "http_500_errors" {
   ok_actions          = [aws_sns_topic.alarms.arn]
   treat_missing_data  = "notBreaching"
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_cloudwatch_log_metric_filter.http_500_errors,
@@ -157,7 +157,7 @@ resource "aws_cloudwatch_metric_alarm" "http_500_errors" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "network_in_high" {
-  alarm_name          = "${local.resource_prefix}-network-in-high"
+  alarm_name          = "${var.resource_prefix}-network-in-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "NetworkIn"
@@ -174,7 +174,7 @@ resource "aws_cloudwatch_metric_alarm" "network_in_high" {
     AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -182,7 +182,7 @@ resource "aws_cloudwatch_metric_alarm" "network_in_high" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "network_out_high" {
-  alarm_name          = "${local.resource_prefix}-network-out-high"
+  alarm_name          = "${var.resource_prefix}-network-out-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "NetworkOut"
@@ -199,7 +199,7 @@ resource "aws_cloudwatch_metric_alarm" "network_out_high" {
     AutoScalingGroupName = aws_autoscaling_group.app.name
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -207,7 +207,7 @@ resource "aws_cloudwatch_metric_alarm" "network_out_high" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "canary_failed" {
-  alarm_name          = "${local.resource_prefix}-canary-failed"
+  alarm_name          = "${var.resource_prefix}-canary-failed"
   comparison_operator = "LessThanThreshold"
   evaluation_periods  = 1
   metric_name         = "SuccessPercent"
@@ -224,7 +224,7 @@ resource "aws_cloudwatch_metric_alarm" "canary_failed" {
     CanaryName = aws_synthetics_canary.app.name
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_synthetics_canary.app
@@ -232,7 +232,7 @@ resource "aws_cloudwatch_metric_alarm" "canary_failed" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_hosts" {
-  alarm_name          = "${local.resource_prefix}-alb-unhealthy-hosts"
+  alarm_name          = "${var.resource_prefix}-alb-unhealthy-hosts"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "UnHealthyHostCount"
@@ -250,7 +250,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_hosts" {
     TargetGroup  = aws_lb_target_group.app.arn_suffix
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -258,7 +258,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_unhealthy_hosts" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "alb_response_time_high" {
-  alarm_name          = "${local.resource_prefix}-alb-response-time-high"
+  alarm_name          = "${var.resource_prefix}-alb-response-time-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "TargetResponseTime"
@@ -276,7 +276,7 @@ resource "aws_cloudwatch_metric_alarm" "alb_response_time_high" {
     TargetGroup  = aws_lb_target_group.app.arn_suffix
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
     aws_autoscaling_group.app
@@ -284,12 +284,9 @@ resource "aws_cloudwatch_metric_alarm" "alb_response_time_high" {
 }
 
 resource "aws_cloudwatch_metric_alarm" "aurora_cpu_high" {
-  for_each = {
-    writer = aws_rds_cluster_instance.mysql_writer.id
-    reader = aws_rds_cluster_instance.mysql_reader.id
-  }
+  for_each = local.rds_instance_ids
 
-  alarm_name          = "${local.resource_prefix}-aurora-${each.key}-cpu-high"
+  alarm_name          = "${var.resource_prefix}-aurora-${each.key}-cpu-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "CPUUtilization"
@@ -306,16 +303,17 @@ resource "aws_cloudwatch_metric_alarm" "aurora_cpu_high" {
     DBInstanceIdentifier = each.value
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
-    aws_rds_cluster_instance.mysql_writer,
-    aws_rds_cluster_instance.mysql_reader
+    aws_rds_cluster_instance.writer,
+    aws_rds_cluster_instance.reader,
+    aws_rds_cluster_instance.reader_2
   ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "aurora_volume_bytes_used_high" {
-  alarm_name          = "${local.resource_prefix}-aurora-volume-used-high"
+  alarm_name          = "${var.resource_prefix}-aurora-volume-used-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "VolumeBytesUsed"
@@ -332,20 +330,18 @@ resource "aws_cloudwatch_metric_alarm" "aurora_volume_bytes_used_high" {
     DBClusterIdentifier = aws_rds_cluster.mysql.cluster_identifier
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
-    aws_rds_cluster_instance.mysql_reader
+    aws_rds_cluster_instance.reader,
+    aws_rds_cluster_instance.reader_2
   ]
 }
 
 resource "aws_cloudwatch_metric_alarm" "aurora_connections_high" {
-  for_each = {
-    writer = aws_rds_cluster_instance.mysql_writer.id
-    reader = aws_rds_cluster_instance.mysql_reader.id
-  }
+  for_each = local.rds_instance_ids
 
-  alarm_name          = "${local.resource_prefix}-aurora-${each.key}-connections-high"
+  alarm_name          = "${var.resource_prefix}-aurora-${each.key}-connections-high"
   comparison_operator = "GreaterThanThreshold"
   evaluation_periods  = 2
   metric_name         = "DatabaseConnections"
@@ -362,16 +358,17 @@ resource "aws_cloudwatch_metric_alarm" "aurora_connections_high" {
     DBInstanceIdentifier = each.value
   }
 
-  tags = local.common_tags
+  tags = var.tags
 
   depends_on = [
-    aws_rds_cluster_instance.mysql_writer,
-    aws_rds_cluster_instance.mysql_reader
+    aws_rds_cluster_instance.writer,
+    aws_rds_cluster_instance.reader,
+    aws_rds_cluster_instance.reader_2
   ]
 }
 
 resource "aws_cloudwatch_dashboard" "main" {
-  dashboard_name = "${local.resource_prefix}-dashboard"
+  dashboard_name = "${var.resource_prefix}-dashboard"
 
   dashboard_body = jsonencode({
     widgets = [
@@ -383,7 +380,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "ASG CPU and Network"
-          region = var.aws_region
+          region = var.region
           metrics = [
             ["AWS/EC2", "CPUUtilization", "AutoScalingGroupName", aws_autoscaling_group.app.name],
             [".", "NetworkIn", ".", "."],
@@ -401,7 +398,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "ASG Memory and Disk"
-          region = var.aws_region
+          region = var.region
           metrics = [
             ["CWAgent", "mem_used_percent", "AutoScalingGroupName", aws_autoscaling_group.app.name],
             ["CWAgent", "disk_used_percent", "AutoScalingGroupName", aws_autoscaling_group.app.name]
@@ -418,7 +415,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "Application Errors"
-          region = var.aws_region
+          region = var.region
           metrics = [
             ["ClientTracker/${var.environment}", "DjangoErrors"],
             [".", "Http500Errors"]
@@ -435,7 +432,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "Canary Success"
-          region = var.aws_region
+          region = var.region
           metrics = [
             ["CloudWatchSynthetics", "SuccessPercent", "CanaryName", aws_synthetics_canary.app.name],
             [".", "Duration", ".", "."]
@@ -452,7 +449,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "Recent App Errors"
-          region = var.aws_region
+          region = var.region
           query  = "SOURCE '${aws_cloudwatch_log_group.app.name}' | fields @timestamp, @message | filter @message like /ERROR|CRITICAL|Traceback|Exception|500/ | sort @timestamp desc | limit 50"
         }
       },
@@ -464,7 +461,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "ALB Target Health"
-          region = var.aws_region
+          region = var.region
           metrics = [
             ["AWS/ApplicationELB", "HealthyHostCount", "TargetGroup", aws_lb_target_group.app.arn_suffix, "LoadBalancer", aws_lb.app.arn_suffix],
             [".", "UnHealthyHostCount", ".", ".", ".", "."],
@@ -482,7 +479,7 @@ resource "aws_cloudwatch_dashboard" "main" {
         height = 6
         properties = {
           title  = "ALB Requests and 5XX"
-          region = var.aws_region
+          region = var.region
           metrics = [
             ["AWS/ApplicationELB", "RequestCount", "LoadBalancer", aws_lb.app.arn_suffix],
             [".", "HTTPCode_Target_5XX_Count", "TargetGroup", aws_lb_target_group.app.arn_suffix, "LoadBalancer", aws_lb.app.arn_suffix],
@@ -499,16 +496,11 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title  = "Aurora CPU and Connections"
-          region = var.aws_region
-          metrics = [
-            ["AWS/RDS", "CPUUtilization", "DBInstanceIdentifier", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer CPU" }],
-            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader CPU" }],
-            [".", "DatabaseConnections", ".", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer connections" }],
-            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader connections" }]
-          ]
-          stat   = "Average"
-          period = 300
+          title   = "Aurora CPU and Connections"
+          region  = var.region
+          metrics = local.rds_cpu_connection_metrics
+          stat    = "Average"
+          period  = 300
         }
       },
       {
@@ -518,17 +510,11 @@ resource "aws_cloudwatch_dashboard" "main" {
         width  = 12
         height = 6
         properties = {
-          title  = "Aurora Storage and Latency"
-          region = var.aws_region
-          metrics = [
-            ["AWS/RDS", "VolumeBytesUsed", "DBClusterIdentifier", aws_rds_cluster.mysql.cluster_identifier],
-            ["AWS/RDS", "ReadLatency", "DBInstanceIdentifier", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer read latency" }],
-            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader read latency" }],
-            [".", "WriteLatency", ".", aws_rds_cluster_instance.mysql_writer.id, { label = "Writer write latency" }],
-            [".", ".", ".", aws_rds_cluster_instance.mysql_reader.id, { label = "Reader write latency" }]
-          ]
-          stat   = "Average"
-          period = 300
+          title   = "Aurora Storage and Latency"
+          region  = var.region
+          metrics = local.rds_storage_latency_metrics
+          stat    = "Average"
+          period  = 300
         }
       }
     ]
@@ -538,7 +524,8 @@ resource "aws_cloudwatch_dashboard" "main" {
     aws_cloudwatch_log_metric_filter.django_errors,
     aws_cloudwatch_log_metric_filter.http_500_errors,
     aws_autoscaling_group.app,
-    aws_rds_cluster_instance.mysql_reader,
+    aws_rds_cluster_instance.reader,
+    aws_rds_cluster_instance.reader_2,
     aws_synthetics_canary.app
   ]
 }

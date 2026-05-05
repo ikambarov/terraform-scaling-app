@@ -1,7 +1,7 @@
 resource "aws_sns_topic" "alarms" {
-  name = "${local.resource_prefix}-alarms"
+  name = "${var.global_resource_prefix}-alarms"
 
-  tags = local.common_tags
+  tags = var.global_tags
 }
 
 resource "aws_sns_topic_subscription" "email" {

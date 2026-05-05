@@ -1,8 +1,8 @@
 resource "aws_s3_bucket" "canary_artifacts" {
-  bucket_prefix = "${replace(local.resource_prefix, "_", "-")}-canary-"
+  bucket_prefix = "${replace(var.global_resource_prefix, "_", "-")}-canary-"
   force_destroy = true
 
-  tags = local.common_tags
+  tags = var.global_tags
 }
 
 resource "aws_s3_bucket_public_access_block" "canary_artifacts" {
@@ -24,7 +24,7 @@ resource "aws_s3_bucket_server_side_encryption_configuration" "canary_artifacts"
 }
 
 resource "aws_iam_role" "synthetics" {
-  name = "${local.resource_prefix}-synthetics"
+  name = "${var.global_resource_prefix}-synthetics"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -42,11 +42,11 @@ resource "aws_iam_role" "synthetics" {
     ]
   })
 
-  tags = local.common_tags
+  tags = var.global_tags
 }
 
 resource "aws_iam_role_policy" "synthetics" {
-  name = "${local.resource_prefix}-synthetics"
+  name = "${var.global_resource_prefix}-synthetics"
   role = aws_iam_role.synthetics.id
 
   policy = jsonencode({
@@ -70,7 +70,7 @@ resource "aws_iam_role_policy" "synthetics" {
           "logs:CreateLogStream",
           "logs:PutLogEvents"
         ]
-        Resource = "arn:aws:logs:${var.aws_region}:${data.aws_caller_identity.current.account_id}:log-group:/aws/lambda/cwsyn-${local.canary_name}-*:*"
+        Resource = "arn:aws:logs:us-east-1:${data.aws_caller_identity.this.account_id}:log-group:/aws/lambda/cwsyn-${var.global_canary_name}-*:*"
       },
       {
         Effect = "Allow"
@@ -89,11 +89,11 @@ resource "aws_iam_role_policy" "synthetics" {
 }
 
 resource "aws_synthetics_canary" "app" {
-  name                 = local.canary_name
+  name                 = var.global_canary_name
   artifact_s3_location = "s3://${aws_s3_bucket.canary_artifacts.id}/"
   execution_role_arn   = aws_iam_role.synthetics.arn
   handler              = "index.handler"
-  zip_file             = data.archive_file.canary.output_path
+  zip_file             = var.canary_zip_file
   runtime_version      = "syn-nodejs-puppeteer-15.0"
   start_canary         = true
 
@@ -101,7 +101,7 @@ resource "aws_synthetics_canary" "app" {
     timeout_in_seconds = 60
 
     environment_variables = {
-      TARGET_URL = local.health_url
+      TARGET_URL = var.health_url
     }
   }
 
@@ -113,12 +113,12 @@ resource "aws_synthetics_canary" "app" {
   failure_retention_period = 31
 
   depends_on = [
-    aws_autoscaling_group.app,
+    aws_cloudfront_distribution.app,
     aws_iam_role_policy.synthetics,
     aws_route53_record.app,
     aws_s3_bucket_public_access_block.canary_artifacts,
     aws_s3_bucket_server_side_encryption_configuration.canary_artifacts
   ]
 
-  tags = local.common_tags
+  tags = var.global_tags
 }
