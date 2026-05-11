@@ -71,7 +71,6 @@ CWAGENT
 
 DB_SECRET_JSON="$(aws secretsmanager get-secret-value --region "${db_secret_region}" --secret-id "${db_secret_arn}" --query SecretString --output text)"
 DB_PASSWORD="$(echo "$DB_SECRET_JSON" | jq -r '.password')"
-DB_PASSWORD_ARG="$(printf '%q' "$DB_PASSWORD")"
 
-runuser -l ec2-user -c 'git clone --branch "${app_repo_branch}" "${app_repo_url}" "$HOME/client_tracker"'
-runuser -l ec2-user -c "cd \"\$HOME/client_tracker\" && ./scripts/setup_systemd.sh --database-type mysql --db-name \"${db_name}\" --db-host \"${db_host}\" --db-port \"${db_port}\" --db-user \"${db_username}\" --db-password $DB_PASSWORD_ARG --db-reader-host \"${db_reader_host}\" --db-reader-port \"${db_port}\" --db-reader-user \"${db_username}\" --db-reader-password $DB_PASSWORD_ARG"
+git clone --branch "${app_repo_branch}" "${app_repo_url}" /app
+bash /app/scripts/setup_systemd.sh --database-type mysql --db-name "${db_name}" --db-host "${db_host}" --db-port "${db_port}" --db-user "${db_username}" --db-password "$DB_PASSWORD" --db-reader-host "${db_reader_host}" --db-reader-port "${db_port}" --db-reader-user "${db_username}" --db-reader-password "$DB_PASSWORD"
