@@ -2,7 +2,7 @@
 
 Terraform configuration for deploying the Client Tracker Django application on AWS with a multi-region application stack, Aurora MySQL Global Database, CloudFront, AWS WAF, Route 53 failover, CloudWatch monitoring, SNS email alerts, Secrets Manager, and AWS Synthetics canaries.
 
-![HA Deployment with Aurora](attachments/step5.png)
+![HA Deployment with Aurora](attachments/step5-2.png)
 
 ## What This Deploys
 
