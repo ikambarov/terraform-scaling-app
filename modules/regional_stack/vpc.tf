@@ -5,7 +5,7 @@ module "vpc" {
   name = var.resource_prefix
   cidr = var.vpc_cidr
 
-  azs             = slice(data.aws_availability_zones.this.names, 0, local.az_count)
+  azs             = slice(var.availability_zone_names, 0, local.az_count)
   public_subnets  = slice(var.public_subnet_cidrs, 0, local.az_count)
   private_subnets = slice(var.private_subnet_cidrs, 0, local.az_count)
 

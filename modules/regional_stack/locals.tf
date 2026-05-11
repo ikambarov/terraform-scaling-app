@@ -1,5 +1,5 @@
 locals {
-  az_count = min(3, length(data.aws_availability_zones.this.names))
+  az_count = min(3, length(var.availability_zone_names))
 
   alb_security_group_description = var.region_role == "primary" ? "Client Tracker ALB traffic" : "Client Tracker secondary ALB traffic"
   app_security_group_description = var.region_role == "primary" ? "Client Tracker EC2 traffic from the ALB" : "Client Tracker secondary EC2 traffic from the ALB"

@@ -16,9 +16,10 @@ module "primary" {
   canary_name     = local.primary_canary_name
   tags            = local.primary_tags
 
-  vpc_cidr             = var.primary_vpc_cidr
-  public_subnet_cidrs  = var.primary_public_subnet_cidrs
-  private_subnet_cidrs = var.primary_private_subnet_cidrs
+  vpc_cidr                = var.primary_vpc_cidr
+  public_subnet_cidrs     = var.primary_public_subnet_cidrs
+  private_subnet_cidrs    = var.primary_private_subnet_cidrs
+  availability_zone_names = data.aws_availability_zones.primary.names
 
   instance_type             = var.instance_type
   ami_id                    = var.primary_ami_id
@@ -101,9 +102,10 @@ module "secondary" {
   canary_name     = local.secondary_canary_name
   tags            = local.secondary_tags
 
-  vpc_cidr             = var.secondary_vpc_cidr
-  public_subnet_cidrs  = var.secondary_public_subnet_cidrs
-  private_subnet_cidrs = var.secondary_private_subnet_cidrs
+  vpc_cidr                = var.secondary_vpc_cidr
+  public_subnet_cidrs     = var.secondary_public_subnet_cidrs
+  private_subnet_cidrs    = var.secondary_private_subnet_cidrs
+  availability_zone_names = data.aws_availability_zones.secondary.names
 
   instance_type             = var.instance_type
   ami_id                    = var.secondary_ami_id

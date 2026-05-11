@@ -63,6 +63,11 @@ variable "private_subnet_cidrs" {
   type        = list(string)
 }
 
+variable "availability_zone_names" {
+  description = "Available AZ names for this regional stack."
+  type        = list(string)
+}
+
 variable "instance_type" {
   description = "EC2 instance type."
   type        = string

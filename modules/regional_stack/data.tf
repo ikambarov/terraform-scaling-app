@@ -1,7 +1,3 @@
-data "aws_availability_zones" "this" {
-  state = "available"
-}
-
 data "aws_ami" "amazon_linux_2023" {
   count       = var.ami_id == "" ? 1 : 0
   most_recent = true
