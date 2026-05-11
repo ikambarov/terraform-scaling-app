@@ -20,6 +20,10 @@ module "primary" {
   public_subnet_cidrs     = var.primary_public_subnet_cidrs
   private_subnet_cidrs    = var.primary_private_subnet_cidrs
   availability_zone_names = data.aws_availability_zones.primary.names
+  enable_transit_gateway  = var.enable_transit_gateway
+  transit_gateway_route_cidr_blocks = (
+    var.enable_transit_gateway ? [var.secondary_vpc_cidr] : []
+  )
 
   instance_type             = var.instance_type
   ami_id                    = var.primary_ami_id
@@ -106,6 +110,10 @@ module "secondary" {
   public_subnet_cidrs     = var.secondary_public_subnet_cidrs
   private_subnet_cidrs    = var.secondary_private_subnet_cidrs
   availability_zone_names = data.aws_availability_zones.secondary.names
+  enable_transit_gateway  = var.enable_transit_gateway
+  transit_gateway_route_cidr_blocks = (
+    var.enable_transit_gateway ? [var.primary_vpc_cidr] : []
+  )
 
   instance_type             = var.instance_type
   ami_id                    = var.secondary_ami_id
@@ -138,6 +146,7 @@ module "secondary" {
   aurora_global_cluster_identifier         = aws_rds_global_cluster.mysql_global.id
   aurora_database_name                     = var.aurora_database_name
   aurora_master_username                   = var.aurora_master_username
+  rds_kms_key_id                           = data.aws_kms_alias.secondary_rds.target_key_arn
   aurora_engine_version                    = var.aurora_engine_version
   aurora_instance_class                    = var.aurora_instance_class
   aurora_parameter_group_family            = var.aurora_parameter_group_family

@@ -307,6 +307,12 @@ variable "route53_health_check_request_interval" {
   default     = 30
 }
 
+variable "enable_transit_gateway" {
+  description = "Whether to connect regional VPCs with Transit Gateway peering."
+  type        = bool
+  default     = true
+}
+
 variable "aurora_database_name" {
   description = "Initial Aurora MySQL database name."
   type        = string

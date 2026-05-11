@@ -13,3 +13,8 @@ data "aws_availability_zones" "secondary" {
   provider = aws.secondary
   state    = "available"
 }
+
+data "aws_kms_alias" "secondary_rds" {
+  provider = aws.secondary
+  name     = "alias/aws/rds"
+}

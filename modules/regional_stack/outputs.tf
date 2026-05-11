@@ -53,3 +53,31 @@ output "rds_writer_instance_id" {
 output "dashboard_name" {
   value = aws_cloudwatch_dashboard.main.dashboard_name
 }
+
+output "vpc_id" {
+  value = module.vpc.vpc_id
+}
+
+output "vpc_cidr" {
+  value = var.vpc_cidr
+}
+
+output "private_subnets" {
+  value = module.vpc.private_subnets
+}
+
+output "private_route_table_ids" {
+  value = module.vpc.private_route_table_ids
+}
+
+output "transit_gateway_id" {
+  value = try(aws_ec2_transit_gateway.this[0].id, null)
+}
+
+output "transit_gateway_route_table_id" {
+  value = try(aws_ec2_transit_gateway.this[0].association_default_route_table_id, null)
+}
+
+output "transit_gateway_vpc_attachment_id" {
+  value = try(aws_ec2_transit_gateway_vpc_attachment.this[0].id, null)
+}

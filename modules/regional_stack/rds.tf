@@ -48,7 +48,7 @@ resource "aws_rds_cluster" "mysql" {
 
   global_cluster_identifier = var.is_primary_db_region ? null : var.aurora_global_cluster_identifier
   source_region             = var.is_primary_db_region ? null : var.primary_region
-  kms_key_id                = var.is_primary_db_region ? null : data.aws_kms_alias.rds[0].target_key_arn
+  kms_key_id                = var.is_primary_db_region ? null : var.rds_kms_key_id
 
   database_name              = var.is_primary_db_region ? var.aurora_database_name : null
   master_username            = var.is_primary_db_region ? var.aurora_master_username : null

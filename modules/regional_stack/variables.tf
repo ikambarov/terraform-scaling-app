@@ -68,6 +68,18 @@ variable "availability_zone_names" {
   type        = list(string)
 }
 
+variable "enable_transit_gateway" {
+  description = "Whether to create a regional Transit Gateway and attach this VPC."
+  type        = bool
+  default     = false
+}
+
+variable "transit_gateway_route_cidr_blocks" {
+  description = "Remote CIDR blocks routed from private subnets through the regional Transit Gateway."
+  type        = list(string)
+  default     = []
+}
+
 variable "instance_type" {
   description = "EC2 instance type."
   type        = string
@@ -206,6 +218,12 @@ variable "aurora_master_password" {
 variable "aurora_master_password_version" {
   description = "Write-only Aurora password version for the primary cluster."
   type        = number
+  default     = null
+}
+
+variable "rds_kms_key_id" {
+  description = "KMS key ARN used by non-primary Aurora clusters."
+  type        = string
   default     = null
 }
 

@@ -16,11 +16,6 @@ data "aws_ami" "amazon_linux_2023" {
 
 data "aws_caller_identity" "this" {}
 
-data "aws_kms_alias" "rds" {
-  count = var.is_primary_db_region ? 0 : 1
-  name  = "alias/aws/rds"
-}
-
 data "aws_ec2_managed_prefix_list" "cloudfront_origin_facing" {
   name = "com.amazonaws.global.cloudfront.origin-facing"
 }
