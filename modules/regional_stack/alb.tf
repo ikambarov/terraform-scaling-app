@@ -10,6 +10,11 @@ resource "aws_lb" "app" {
   tags = merge(var.tags, {
     Name = "${var.resource_prefix}-alb"
   })
+
+  depends_on = [
+    aws_rds_cluster_instance.reader,
+    aws_rds_cluster_instance.reader_2
+  ]
 }
 
 resource "aws_lb_target_group" "app" {
